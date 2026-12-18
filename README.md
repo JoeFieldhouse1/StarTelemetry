@@ -1,7 +1,9 @@
 # StarTelemetry
 
 A Swift package for reading live telemetry from your own Star Citizen game client over its
-gRPC telemetry service, for iOS 18+ and macOS 15+.
+gRPC telemetry service, for use in Swift apps (iOS 18+ and macOS 15+; gRPC Swift 2 sets those
+minimums). The library is built and tested on Windows with Swift in WSL (Ubuntu), and also builds
+on Linux, so a server or command-line tool can use it too.
 
 > Unofficial and independent. Not endorsed or supported by Roberts Space Industries or
 > Cloud Imperium Games. Built on the Star Citizen SDK under the Star Citizen Developer Terms and
@@ -18,14 +20,19 @@ gRPC telemetry service, for iOS 18+ and macOS 15+.
 | `Tests/StarTelemetryTests/` | Unit tests, plus mock-server tests. `Fixtures/scenario.pb` is a 90 s scripted session. |
 | `Tools/mock-server/` | Rust wrapper around the SDK's mock server, on a fixed port. |
 
-## First-time setup (Mac)
+## Developing the package (WSL, Ubuntu)
+
+Needs Swift 6 (for example via [swiftly](https://www.swift.org/install/linux/)) and, for the mock
+server, Rust (see [Without the game](#without-the-game)).
 
 ```sh
-brew install protobuf            # protoc, for code generation
-Scripts/generate-protos.sh       # builds the Swift protoc plugins, writes Generated/
+sudo apt install protobuf-compiler   # protoc, only needed to regenerate the protos
 swift build
 swift test
+Scripts/generate-protos.sh           # optional: rebuilds the Swift protoc plugins, rewrites Generated/
 ```
+
+Work inside the WSL filesystem (`~/Code/...`) if builds feel slow: `/mnt/c` is much slower.
 
 ## Using it
 
@@ -52,28 +59,44 @@ newer than this build are `.unrecognized(raw)`; fields the SDK treats as "zero m
 Options > Comms, FOIP, VR & Head Tracking:
 
 - **Game Telemetry**: Yes.
-- **Local Services Access**: External, so the iPhone or iPad can connect. The connection is
-  not encrypted: use this only on a network you trust.
+- **Local Services Access**: External, so anything other than the game's own Windows session can
+  connect: WSL, or a phone or tablet running your app. The connection is not encrypted: use this
+  only on a network you trust.
 - **Game Telemetry Passphrase**: copy it into the app.
 - **Game Telemetry Actions**: Yes, only if you want to trigger game actions.
 
 Windows Firewall must allow the game to accept incoming connections on private networks.
+
+### Reaching the game from WSL
+
+This is for development and testing from WSL. An app on another device uses the gaming PC's
+local IP address as its host. The game runs on Windows, so from WSL `127.0.0.1` is only right
+with mirrored networking.
+
+- **Mirrored networking** (`networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`,
+  then `wsl --shutdown`): use `--host 127.0.0.1`.
+- **Default NAT networking**: use the Windows host's address as seen from WSL:
+
+  ```sh
+  ip route show default | awk '{print $3}'
+  STAR_TELEMETRY_PASSPHRASE=... swift run star-telemetry-cli --host "$(ip route show default | awk '{print $3}')"
+  ```
+
+  The firewall rule above is what usually blocks this, since the connection arrives from the WSL
+  virtual network.
 
 ## Without the game
 
 ```sh
 cd Tools/mock-server
 cargo run --release                                  # 127.0.0.1:2942, passphrase "test-passphrase"
-cargo run --release -- --bind 0.0.0.0                # reachable from an iPhone on the same network
+cargo run --release -- --bind 0.0.0.0                # reachable from a phone or other device on the same network
 cargo run --release -- --replay ~/session.pb         # serve a capture you recorded
 
 # in another terminal
 STAR_TELEMETRY_PASSPHRASE=test-passphrase swift run star-telemetry-cli
 STAR_TELEMETRY_MOCK_PORT=2942 swift test             # also runs the mock-server tests
 ```
-
-The iOS Simulator shares the Mac's network, so an app in the Simulator reaches the mock at
-`127.0.0.1:2942`.
 
 ## Licence obligations that affect apps (summary, not legal advice)
 
