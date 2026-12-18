@@ -1,0 +1,22 @@
+.DS_Store
+.build/
+.swiftpm/
+/Packages
+xcuserdata/
+DerivedData/
+Package.resolved.orig
+Tools/mock-server/target/
+*.pb
+!Tests/StarTelemetryTests/Fixtures/*.pb
+
+# Xcode projects are generated; open Package.swift instead
+*.xcodeproj
+
+# Secrets: the telemetry passphrase belongs in the environment, never in the repo
+.env
+.env.*
+
+# Editors and logs
+.idea/
+.vscode/
+*.log
